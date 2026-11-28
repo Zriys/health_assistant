@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>本元智膳 - 登录 / 注册</title>
+    <link rel="icon" href="/static/img/favicon.ico">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2f6b4d',
+                        primaryDark: '#20553b',
+                        accent: '#d4b06e',
+                        warmBeige: '#cfe1cf',
+                        bgWarm: '#f3f8f1',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .glass-card {
+                background: rgba(255, 255, 255, 0.58);
+                backdrop-filter: blur(24px) saturate(150%);
+                -webkit-backdrop-filter: blur(24px) saturate(150%);
+                border: 1px solid rgba(255, 255, 255, 0.72);
+                box-shadow:
+                    0 18px 45px rgba(47, 107, 77, 0.22),
+                    0 0 0 1px rgba(255, 255, 255, 0.8);
+            }
+
+            .input-glass {
+                background: rgba(255, 255, 255, 0.72);
+                border: 1px solid rgba(255, 255, 255, 0.85);
+                box-shadow:
+                    inset 0 1px 3px rgba(0, 0, 0, 0.04),
+                    0 1px 2px rgba(0, 0, 0, 0.02);
+            }
+
+            .input-glass:focus {
+                border-color: rgba(47, 107, 77, 0.35);
+                box-shadow:
+                    inset 0 1px 3px rgba(0, 0, 0, 0.04),
+                    0 0 0 4px rgba(47, 107, 77, 0.08),
+                    0 4px 12px rgba(47, 107, 77, 0.14);
+            }
+
+            .btn-primary {
+                background: linear-gradient(135deg, #2f6b4d 0%, #20553b 100%);
+                box-shadow:
+                    0 8px 22px rgba(47, 107, 77, 0.28),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+            }
+
+            .btn-primary:hover {
+                transform: translateY(-2px);
+                box-shadow:
+                    0 12px 28px rgba(47, 107, 77, 0.35),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+            }
+
+            .btn-primary:active {
+                transform: translateY(0);
+                box-shadow:
+                    0 6px 16px rgba(47, 107, 77, 0.22),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+            }
+
+            .tab-active {
+                color: #2f6b4d;
+                border-bottom: 2px solid #2f6b4d;
+                background: linear-gradient(to bottom, rgba(47, 107, 77, 0.08), transparent);
+            }
+
+            .tab-inactive {
+                color: #666;
+                border-bottom: 2px solid transparent;
+            }
+
+            .fade-in {
+                animation: fadeIn 0.36s ease-out;
+            }
+
+            @keyframes fadeIn {
+                from { opacity: 0; transform: translateY(8px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+
+            .bg-luxury {
+                background:
+                    radial-gradient(circle at 12% 12%, rgba(212, 176, 110, 0.18) 0%, transparent 28%),
+                    radial-gradient(circle at 88% 8%, rgba(47, 107, 77, 0.22) 0%, transparent 32%),
+                    linear-gradient(135deg, #f3f8f1 0%, #E8F0F8 45%, #f3f8f1 100%);
+            }
+
+            .wave-layer {
+                background:
+                    radial-gradient(ellipse at top left, rgba(47, 107, 77, 0.14) 0%, transparent 35%),
+                    radial-gradient(ellipse at bottom right, rgba(212, 176, 110, 0.12) 0%, transparent 35%);
+            }
+        }
+    </style>
+    <style>
+        html, body { min-height: 100%; }
+        body { overflow: hidden; }
+        .glass-card { width: 460px !important; max-width: 460px !important; height: 660px !important; max-height: calc(100vh - 32px) !important; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: rgba(47,107,77,.35) transparent; }
+        .glass-card::-webkit-scrollbar { width: 6px; }
+        .glass-card::-webkit-scrollbar-thumb { background: rgba(47,107,77,.35); border-radius: 999px; }
+        .glass-card::-webkit-scrollbar-track { background: transparent; }
+        .brand-logo { display:block; width:210px !important; height:2100px !important; max-width:none !important; max-height:none !important; object-fit:contain; }
+        .hidden.lg\:flex > div:first-child { width:180px !important; height:180px !important; margin-bottom:2rem !important; }
+        .lg\:hidden > div:first-child { width:96px !important; height:96px !important; } .lg\:hidden .brand-logo { width:96px !important; height:96px !important; }
+        @media (max-width:1023px) { body { overflow-y:auto; } .glass-card { width:min(460px,calc(100vw - 32px)) !important; max-width:calc(100vw - 32px) !important; height:660px !important; max-height:calc(100vh - 24px) !important; } }
+    </style>    <style>
+        .app-toast{position:fixed;left:50%;top:24px;z-index:9999;max-width:min(420px,calc(100vw - 32px));padding:11px 18px;border:1px solid rgba(47,107,77,.22);border-radius:14px;background:rgba(255,255,255,.94);box-shadow:0 12px 30px rgba(47,107,77,.16);color:#2f6b4d;font-size:13px;line-height:1.5;text-align:center;pointer-events:none;opacity:0;transform:translate(-50%,-10px);transition:opacity .24s ease,transform .24s ease;backdrop-filter:blur(10px)}
+        .app-toast.is-visible{opacity:1;transform:translate(-50%,0)}
+    </style>
+</head>
+<body class="bg-luxury wave-layer min-h-screen flex items-center justify-center relative overflow-hidden">
+
+    <!-- 背景装饰波纹 -->
+    <div class="absolute inset-0 opacity-70">
+        <svg class="w-full h-full" viewBox="0 0 1440 900" preserveAspectRatio="none">
+            <path fill="rgba(47, 107, 77, 0.06)" d="M0,0 C240,60 480,120 720,180 C960,240 1200,300 1440,360 L1440,900 L0,900 Z"></path>
+            <path fill="rgba(212, 176, 110, 0.05)" d="M0,120 C360,180 1080,300 1440,420 L1440,900 L0,900 Z"></path>
+        </svg>
+    </div>
+
+    <!-- 左侧品牌区 -->
+    <div class="hidden lg:flex w-1/2 flex-col justify-center items-center px-12 relative z-10">
+        <div class="w-28 h-28 mb-8 rounded-2xl flex items-center justify-center bg-white/60 shadow-lg">
+            <img src="../static/img/logo.png" alt="本元智膳logo" class="brand-logo">
+        </div>
+        <h1 class="text-[clamp(1.8rem,3vw,2.6rem)] font-semibold text-primary mb-3">本元智膳</h1>
+        <p class="text-gray-600 text-center max-w-lg text-lg leading-relaxed mb-2">
+            解构饮食本源 · 中医智能重塑食养内核
+        </p>
+        <p class="text-gray-500 text-sm text-center max-w-md">
+            专注都市人群，以传统中医智慧与现代科技打造个性化食养方案
+        </p>
+    </div>
+
+    <!-- 右侧登录/注册卡片 -->
+    <div class="w-full lg:w-1/2 flex justify-center items-center px-6 py-12 relative z-10">
+        <div class="w-full max-w-md glass-card rounded-3xl p-8 md:p-10 fade-in">
+
+            <!-- 移动端品牌信息 -->
+            <div class="lg:hidden text-center mb-8">
+                <div class="w-20 h-20 mx-auto mb-4 rounded-xl flex items-center justify-center bg-white/60 shadow-md">
+                    <img src="../static/img/logo.png" alt="本元智膳logo" class="brand-logo">
+                </div>
+                <h2 class="text-xl font-semibold text-primary">本元智膳</h2>
+                <p class="text-sm text-gray-500 mt-1">解构饮食本源 · 中医智能重塑食养内核</p>
+            </div>
+
+            <!-- 标题 -->
+            <div class="text-center mb-8">
+                <h2 class="text-2xl font-bold text-gray-800">欢迎回来</h2>
+                <p class="text-sm text-gray-500 mt-1">登录你的专属健康管理空间</p>
+            </div>
+
+            <!-- 登录 / 注册 Tab -->
+            <div class="flex mb-8 border-b border-gray-200/60">
+                <button id="loginTab" class="flex-1 py-3 text-base font-medium tab-active transition-all duration-300">
+                    登录
+                </button>
+                <button id="registerTab" class="flex-1 py-3 text-base font-medium tab-inactive transition-all duration-300">
+                    注册
+                </button>
+            </div>
+
+            <!-- 登录表单 -->
+            <form id="loginForm" class="space-y-5 fade-in">
+                <div>
+                    <label class="block text-sm text-gray-600 mb-1.5">账号</label>
+                    <input type="text" id="loginPhone" class="input-glass w-full rounded-xl px-4 py-3.5 text-gray-700 focus:outline-none transition-all" placeholder="请输入手机号 / 账号">
+                </div>
+                <div>
+                    <label class="block text-sm text-gray-600 mb-1.5">密码</label>
+                    <input type="password" id="loginPassword" class="input-glass w-full rounded-xl px-4 py-3.5 text-gray-700 focus:outline-none transition-all" placeholder="请输入密码">
+                </div>
+
+                <div class="flex justify-between items-center text-sm">
+                    <label class="flex items-center gap-2 text-gray-500 cursor-pointer">
+                        <input type="checkbox" class="accent-primary w-4 h-4">
+                        <span>记住账号</span>
+                    </label>
+                    <a href="#" class="text-primary hover:underline">忘记密码？</a>
+                </div>
+
+                <button type="submit" class="btn-primary w-full text-white rounded-xl py-3.5 text-base font-medium transition-all duration-300 mt-2">
+                    进入网站
+                </button>
+
+                <p class="text-center text-gray-500 text-sm mt-6">
+                    还没有账号？
+                    <button type="button" id="goToRegister" class="text-primary hover:underline font-medium">
+                        立即注册
+                    </button>
+                </p>
+            </form>
+
+            <!-- 注册表单 -->
+            <form id="registerForm" class="space-y-5 hidden fade-in">
+                <div>
+                    <label class="block text-sm text-gray-600 mb-1.5">手机号</label>
+                    <input type="tel" id="regPhone" class="input-glass w-full rounded-xl px-4 py-3.5 text-gray-700 focus:outline-none transition-all" placeholder="请输入手机号">
+                </div>
+                <div>
+                    <label class="block text-sm text-gray-600 mb-1.5">验证码</label>
+                    <div class="flex gap-3">
+                        <input type="text" id="regCode" class="input-glass flex-1 rounded-xl px-4 py-3.5 text-gray-700 focus:outline-none transition-all" placeholder="请输入验证码">
+                        <button type="button" id="getCodeBtn" class="btn-primary px-5 py-3.5 rounded-xl text-white text-sm font-medium whitespace-nowrap">
+                            获取验证码
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm text-gray-600 mb-1.5">设置密码</label>
+                    <input type="password" id="regPassword" class="input-glass w-full rounded-xl px-4 py-3.5 text-gray-700 focus:outline-none transition-all" placeholder="请设置 6-16 位密码">
+                </div>
+
+                <button type="submit" class="btn-primary w-full text-white rounded-xl py-3.5 text-base font-medium transition-all duration-300 mt-2">
+                    注册并进入网站
+                </button>
+
+                <p class="text-center text-gray-500 text-sm mt-6">
+                    已有账号？
+                    <button type="button" id="goToLogin" class="text-primary hover:underline font-medium">
+                        立即登录
+                    </button>
+                </p>
+            </form>
+
+            <!-- 底部协议 -->
+            <p class="text-center text-xs text-gray-400 mt-8 leading-relaxed">
+                登录即代表您同意
+                <a href="#" class="text-primary hover:underline">《用户协议》</a> 和
+                <a href="#" class="text-primary hover:underline">《隐私政策》</a>
+            </p>
+
+        </div>
+    </div>
+
+    <script>
+        function showToast(message, duration = 2200) {
+            let toast = document.getElementById('appToast');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.id = 'appToast';
+                toast.className = 'app-toast';
+                document.body.appendChild(toast);
+            }
+            toast.textContent = message;
+            toast.classList.remove('is-visible');
+            requestAnimationFrame(() => toast.classList.add('is-visible'));
+            clearTimeout(window.__appToastTimer);
+            window.__appToastTimer = setTimeout(() => toast.classList.remove('is-visible'), duration);
+        }
+
+        const loginTab = document.getElementById('loginTab');
+        const registerTab = document.getElementById('registerTab');
+        const loginForm = document.getElementById('loginForm');
+        const registerForm = document.getElementById('registerForm');
+        const goToRegister = document.getElementById('goToRegister');
+        const goToLogin = document.getElementById('goToLogin');
+
+        function showLogin() {
+            loginTab.classList.add('tab-active');
+            loginTab.classList.remove('tab-inactive');
+            registerTab.classList.remove('tab-active');
+            registerTab.classList.add('tab-inactive');
+            loginForm.classList.remove('hidden');
+            registerForm.classList.add('hidden');
+        }
+
+        function showRegister() {
+            registerTab.classList.add('tab-active');
+            registerTab.classList.remove('tab-inactive');
+            loginTab.classList.remove('tab-active');
+            loginTab.classList.add('tab-inactive');
+            registerForm.classList.remove('hidden');
+            loginForm.classList.add('hidden');
+        }
+
+        loginTab.addEventListener('click', showLogin);
+        registerTab.addEventListener('click', showRegister);
+        goToRegister.addEventListener('click', showRegister);
+        goToLogin.addEventListener('click', showLogin);
+
+        const getCodeBtn = document.getElementById('getCodeBtn');
+        getCodeBtn?.addEventListener('click', () => showToast('验证码已发送至你的手机，请注意查收'));
+
+        async function submitAuth(url, phoneId, passId, okMsg) {
+            const phone = document.getElementById(phoneId).value.trim();
+            const password = document.getElementById(passId).value;
+            if (!phone || !password) {
+                showToast('请填写手机号和密码');
+                return;
+            }
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone, password }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    showToast(data.error || '操作失败');
+                    return;
+                }
+                localStorage.setItem('token', data.token);
+                showToast(okMsg);
+                setTimeout(() => { window.location.href = '/index'; }, 700);
+            } catch (err) {
+                showToast('网络错误，请稍后再试');
+            }
+        }
+
+        loginForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            submitAuth('/api/login', 'loginPhone', 'loginPassword', '登录成功，准备进入网站');
+        });
+
+        registerForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const phone = document.getElementById('regPhone').value.trim();
+            const password = document.getElementById('regPassword').value;
+            if (!phone || !password) {
+                showToast('请填写手机号和密码');
+                return;
+            }
+            fetch('/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ phone, password }),
+            })
+            .then(async (res) => {
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    if (data.error && data.error.indexOf('已注册') !== -1) {
+                        // 已注册：切到登录页并预填账号密码，用户可直接登录
+                        document.getElementById('loginPhone').value = phone;
+                        document.getElementById('loginPassword').value = password;
+                        showLogin();
+                        showToast('该手机号已注册，已为你填好账号密码，直接登录即可');
+                    } else {
+                        showToast(data.error || '注册失败');
+                    }
+                    return;
+                }
+                localStorage.setItem('token', data.token);
+                showToast('注册成功，准备进入网站');
+                setTimeout(() => { window.location.href = '/index'; }, 700);
+            })
+            .catch(() => showToast('网络错误，请稍后再试'));
+        });
+    </script>
+
+</body>
+</html>
+
+
+
+
+
+

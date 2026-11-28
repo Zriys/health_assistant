@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>本元智膳</title>
+    <!-- icon -->
+    <link rel="icon" href="/static/img/favicon.ico">
+    <!-- 引入 Lucide 图标库 (开源) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- 平滑滚动 & 字体优化 -->
+    <link rel="stylesheet" href="static/css/style.css">
+    <!-- 引入markdown渲染库 -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <style>
+        /* ============ 智膳商城新增样式 ============ */
+        /* 商城网格：一排固定3个，筛选数量不足时卡片等宽并居中 */
+        #shopGrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem; margin: 1rem 0 2rem; }
+        #shopGrid .shop-card { width: calc((100% - 3rem) / 3); }
+        @media (max-width: 900px) {
+            #shopGrid .shop-card { width: calc((100% - 1.5rem) / 2); }
+        }
+        @media (max-width: 600px) {
+            #shopGrid .shop-card { width: 100%; }
+        }
+
+        .shop-toolbar { max-width: 720px; margin: 0 auto 1.25rem; }
+        .shop-search-bar {
+            position: relative; display: flex; align-items: center;
+            background: var(--card-bg, #fff);
+            border: 1.5px solid var(--border-light, rgba(0,0,0,.1));
+            border-radius: 999px; padding: 0.55rem 1rem;
+            box-shadow: 0 4px 16px rgba(0,0,0,.05);
+            transition: border-color .2s, box-shadow .2s;
+        }
+        .shop-search-bar:focus-within {
+            border-color: var(--accent-gold, #b8893a);
+            box-shadow: 0 6px 20px rgba(184,137,58,.18);
+        }
+        .shop-search-icon { flex: 0 0 auto; font-size: 1.05rem; margin-right: .55rem; opacity: .75; }
+        .shop-search-input {
+            flex: 1; border: none; outline: none; background: transparent;
+            font-size: .98rem; color: var(--text-primary, #222);
+        }
+        .shop-search-input::placeholder { color: var(--text-secondary, #999); }
+        .shop-search-clear {
+            flex: 0 0 auto; display: none; align-items: center; justify-content: center;
+            width: 22px; height: 22px; border: none; border-radius: 50%;
+            background: var(--bg-secondary, rgba(0,0,0,.06)); color: var(--text-secondary);
+            font-size: 1rem; line-height: 1; cursor: pointer;
+        }
+        .shop-search-clear.show { display: inline-flex; }
+        .shop-result-count {
+            text-align: center; color: var(--text-secondary); font-size: .82rem;
+            margin: .5rem 0 .25rem; min-height: 1.2em;
+        }
+        .shop-empty {
+            text-align: center; padding: 3rem 1rem; color: var(--text-secondary);
+            display: flex; flex-direction: column; align-items: center; gap: .6rem;
+        }
+        .shop-empty span { font-size: 2.4rem; opacity: .8; }
+        .shop-empty p { margin: 0; font-size: .95rem; }
+        .shop-empty[hidden] { display: none; }
+
+        /* 商品卡片（增强：分类角标 / 配方 / 口味提示 / 点击态） */
+        .shop-card { position: relative; cursor: pointer; transition: transform .25s ease, box-shadow .25s ease; }
+        .shop-card:hover { transform: translateY(-6px); box-shadow: var(--shadow-md, 0 12px 30px rgba(0,0,0,.12)); }
+        .shop-card .shop-card-tag {
+            position: absolute; top: 12px; left: 12px; z-index: 2;
+            padding: 3px 10px; border-radius: 999px;
+            background: rgba(184,137,58,.92); color: #fff; font-size: .72rem; letter-spacing: .02em;
+        }
+        .shop-card img { transition: transform .4s ease; }
+        .shop-card:hover img { transform: scale(1.03); }
+        .shop-card h3 {
+            font-family: var(--font-serif); color: var(--accent-blue);
+            margin: 0 0 .3rem; font-size: 1.15rem;
+        }
+        .shop-card .shop-card-formula {
+            color: var(--text-secondary); font-size: .82rem; line-height: 1.6;
+            margin: .35rem 0 .55rem; min-height: 2.6em; text-align: left;
+        }
+        .shop-card .shop-card-variants { color: var(--accent-gold, #b8893a); font-size: .78rem; margin-bottom: .4rem; }
+        .shop-card .price { color: #e63946; font-size: 1.25rem; font-weight: 700; margin: .5rem 0 0; }
+
+        /* 详情页配方说明图 */
+        .pd-page .pd-formula-img { margin: 0 0 1.5rem; text-align: center; }
+        .pd-page .pd-formula-img img {
+            max-width: 100%; max-height: 460px; border-radius: var(--pd-radius-md);
+            border: 1px solid var(--border-light, rgba(0,0,0,.06)); box-shadow: var(--pd-shadow-sm);
+        }
+
+        [data-theme="dark"] .shop-search-bar { background: #2b3d31; border-color: #405443; }
+        [data-theme="dark"] .shop-search-input { color: #eef; }
+        [data-theme="dark"] .shop-search-clear { background: #405443; color: #c8d8ca; }
+
+        /* ============ 商品详情页专用样式（复用 product_detail.html） ============ */
+        .pd-page {
+            --pd-radius-lg: 18px;
+            --pd-radius-md: 14px;
+            --pd-radius-sm: 10px;
+            --pd-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.05);
+            --pd-shadow-md: 0 8px 28px rgba(0, 0, 0, 0.08);
+            --pd-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.10);
+            --pd-accent: #e63946;
+            --pd-accent-soft: rgba(230, 57, 70, 0.08);
+            --pd-gold: #b8893a;
+            --pd-gold-soft: rgba(184, 137, 58, 0.10);
+            --pd-green: #3f7d5c;
+            --pd-green-soft: rgba(63, 125, 92, 0.10);
+        }
+        .pd-page .pd-wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px 3rem; }
+        .pd-page .pd-back {
+            display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+            margin: 1.5rem 0 1.25rem; padding: .6rem 1.1rem .6rem .85rem; border-radius: 999px;
+            background: var(--card-bg, #fff); border: 1px solid var(--border-light, rgba(0,0,0,.08));
+            color: var(--pd-gold); font-size: .9rem; text-decoration: none; box-shadow: var(--pd-shadow-sm);
+            transition: transform .2s ease, box-shadow .2s ease, color .2s ease, border-color .2s ease, background .2s ease;
+        }
+        .pd-page .pd-back .pd-back-icon {
+            display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+            border-radius: 50%; background: var(--pd-gold-soft); color: var(--pd-gold); font-size: .85rem; line-height: 1;
+            transition: transform .2s ease;
+        }
+        .pd-page .pd-back:hover {
+            transform: translateX(-3px); color: var(--pd-green); border-color: var(--pd-gold);
+            background: var(--pd-gold-soft); box-shadow: var(--pd-shadow-md);
+        }
+        .pd-page .pd-back:hover .pd-back-icon { transform: translateX(-2px); background: var(--pd-green-soft); color: var(--pd-green); }
+        .pd-page .pd-main {
+            display: grid; grid-template-columns: 420px 1fr; gap: 28px; align-items: stretch;
+            background: var(--card-bg); border-radius: var(--pd-radius-lg); padding: 28px;
+            box-shadow: var(--pd-shadow-md); border: 1px solid var(--border-light, rgba(0,0,0,.06));
+        }
+        .pd-page .pd-gallery {
+            position: relative; display: flex; align-items: center; justify-content: center;
+            background: linear-gradient(150deg, var(--bg-surface, #fafafa) 0%, rgba(0,0,0,.015) 100%);
+            border: 1px solid var(--border-light, rgba(0,0,0,.06)); border-radius: var(--pd-radius-md);
+            padding: 20px; min-height: 420px; overflow: hidden;
+        }
+        .pd-page .pd-gallery::after {
+            content: ""; position: absolute; inset: 0; border-radius: inherit;
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,.4); pointer-events: none;
+        }
+        .pd-page .pd-gallery img {
+            max-width: 100%; max-height: 380px; width: auto; height: auto; object-fit: contain;
+            display: block; transition: transform .4s ease;
+        }
+        .pd-page .pd-gallery:hover img { transform: scale(1.03); }
+        .pd-page .pd-info { display: flex; flex-direction: column; padding: 4px 4px 4px 8px; text-align: left; }
+        .pd-page .pd-info h1 {
+            font-size: 1.75rem; font-family: var(--font-serif); color: var(--accent-blue);
+            margin: 0 0 .5rem; line-height: 1.35; letter-spacing: -.01em;
+        }
+        .pd-page .pd-subtitle {
+            display: inline-block; color: var(--text-secondary); font-size: .82rem; letter-spacing: .02em;
+            margin-bottom: 1.1rem; padding: .25rem .7rem; border-radius: 999px;
+            background: var(--bg-secondary, rgba(0,0,0,.04));
+        }
+        .pd-page .pd-desc { color: var(--text-secondary); line-height: 1.8; font-size: .95rem; margin-bottom: 1.25rem; }
+        .pd-page .pd-price-card {
+            background: linear-gradient(135deg, var(--pd-accent-soft) 0%, rgba(230,57,70,.02) 100%);
+            border: 1px solid rgba(230,57,70,.12); border-radius: var(--pd-radius-md);
+            padding: 1rem 1.25rem; margin-bottom: 1.25rem;
+        }
+        .pd-page .pd-price {
+            color: var(--pd-accent); font-size: 1.85rem; font-weight: 700; line-height: 1.2; letter-spacing: -.02em;
+        }
+        .pd-page .pd-price::before {
+            content: "到手价 "; font-size: .8rem; font-weight: 500; color: var(--text-secondary);
+            letter-spacing: .02em; margin-right: .35rem; vertical-align: middle;
+        }
+        .pd-page .pd-variant-block { margin: 0 0 .75rem; }
+        .pd-page .pd-variant-label {
+            display: block; font-size: .85rem; font-weight: 600; color: var(--text-primary); margin-bottom: .7rem; letter-spacing: .02em;
+        }
+        .pd-page .pd-variant-options { display: flex; flex-wrap: wrap; gap: 10px; }
+        .pd-page .pd-variant-btn {
+            padding: .55rem 1.15rem; border: 1.5px solid var(--border-light, #ddd); border-radius: 999px;
+            background: var(--card-bg, #fff); color: var(--text-primary); font-size: .88rem; cursor: pointer;
+            transition: all .2s ease;
+        }
+        .pd-page .pd-variant-btn:hover { border-color: var(--pd-green); color: var(--pd-green); transform: translateY(-1px); }
+        .pd-page .pd-variant-btn.active {
+            border-color: var(--pd-green); color: var(--pd-green); background: var(--pd-green-soft);
+            font-weight: 600; box-shadow: 0 2px 8px rgba(63,125,92,.15);
+        }
+        .pd-page .pd-selected-spec { font-size: .82rem; color: var(--text-secondary); margin-bottom: .25rem; }
+        .pd-page .pd-selected-spec span { color: var(--text-primary); font-weight: 600; }
+        .pd-page .pd-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: auto; padding-top: 1.25rem; }
+        .pd-page .pd-actions .btn-primary, .pd-page .pd-actions .btn-outline {
+            flex: 1 1 160px; min-width: 140px; padding: .8rem 1.2rem; border-radius: 999px;
+            font-size: .95rem; font-weight: 600; text-align: center; cursor: pointer;
+            transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
+        }
+        .pd-page .pd-actions .btn-primary { background: var(--accent-dark-green); border: none; color: #fff; box-shadow: 0 6px 18px rgba(184,137,58,.28); }
+        .pd-page .pd-actions .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(184,137,58,.35); }
+        .pd-page .pd-actions .btn-outline { border: 1.5px solid var(--pd-gold); color: var(--pd-gold); background: transparent; }
+        .pd-page .pd-actions .btn-outline:hover { transform: translateY(-2px); background: var(--pd-gold-soft); }
+        .pd-page .pd-section { max-width: 1040px; margin: 3rem auto 0; padding: 0 20px; }
+        .pd-page .pd-section .section-title {
+            font-size: 1.25rem; font-family: var(--font-serif); color: var(--accent-blue); margin-bottom: 1.25rem; letter-spacing: .01em;
+        }
+        .pd-page .pd-highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.1rem; }
+        .pd-page .pd-highlight-item {
+            background: var(--card-bg); border-radius: var(--pd-radius-md); padding: 1.5rem 1.35rem;
+            box-shadow: var(--pd-shadow-sm); border: 1px solid var(--border-light, rgba(0,0,0,.06));
+            transition: transform .25s ease, box-shadow .25s ease;
+        }
+        .pd-page .pd-highlight-item:hover { transform: translateY(-4px); box-shadow: var(--pd-shadow-md); }
+        .pd-page .pd-highlight-item .pd-icon {
+            display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+            border-radius: 12px; background: linear-gradient(135deg, var(--pd-gold-soft) 0%, var(--pd-green-soft) 100%);
+            font-size: 1.4rem; margin-bottom: .85rem;
+        }
+        .pd-page .pd-highlight-item h3 { font-size: 1.05rem; color: var(--accent-blue); margin: 0 0 .4rem; letter-spacing: .01em; }
+        .pd-page .pd-highlight-item p { color: var(--text-secondary); font-size: .9rem; line-height: 1.7; margin: 0; }
+        .pd-page .pd-formula {
+            background: var(--card-bg); border-radius: var(--pd-radius-lg); padding: 2rem 2.25rem;
+            box-shadow: var(--pd-shadow-sm); border: 1px solid var(--border-light, rgba(0,0,0,.06));
+        }
+        .pd-page .pd-formula-intro {
+            color: var(--text-secondary); line-height: 1.8; margin-bottom: 1.75rem; padding-left: .9rem;
+            border-left: 3px solid var(--pd-green); font-size: .95rem;
+        }
+        .pd-page .pd-formula-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+        .pd-page .pd-formula-item {
+            position: relative; background: var(--bg-secondary, rgba(0,0,0,.03)); border-radius: var(--pd-radius-sm);
+            padding: 1.1rem 1.25rem 1.1rem 1.4rem; overflow: hidden; transition: transform .2s ease, box-shadow .2s ease;
+        }
+        .pd-page .pd-formula-item::before {
+            content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+            background: linear-gradient(180deg, var(--pd-green) 0%, var(--pd-gold) 100%); border-radius: 4px 0 0 4px;
+        }
+        .pd-page .pd-formula-item:hover { transform: translateX(3px); box-shadow: var(--pd-shadow-sm); }
+        .pd-page .pd-formula-item-header { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin-bottom: .55rem; }
+        .pd-page .pd-herb-name { font-weight: 700; color: var(--accent-blue); font-size: .98rem; }
+        .pd-page .pd-herb-amount {
+            flex-shrink: 0; font-size: .8rem; color: var(--pd-gold); background: var(--pd-gold-soft);
+            padding: .15rem .55rem; border-radius: 999px;
+        }
+        .pd-page .pd-herb-effect { color: var(--text-secondary); line-height: 1.65; font-size: .9rem; margin: 0; }
+        .pd-page .pd-formula-note {
+            margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px dashed var(--border-light, rgba(0,0,0,.1));
+            font-size: .82rem; color: var(--text-secondary); opacity: .9; line-height: 1.7;
+        }
+
+        /* 悬浮 Toast */
+        .pd-toast-mask {
+            position: fixed; inset: 0; background: rgba(0,0,0,.35); backdrop-filter: blur(2px);
+            display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 9999;
+            opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility .25s ease;
+        }
+        .pd-toast-mask.show { opacity: 1; visibility: visible; }
+        .pd-toast {
+            width: 100%; max-width: 380px; background: var(--card-bg, #fff); border-radius: 18px;
+            padding: 1.75rem 1.6rem 1.5rem; box-shadow: 0 24px 60px rgba(0,0,0,.22);
+            border: 1px solid var(--border-light, rgba(0,0,0,.06)); text-align: center;
+            transform: translateY(16px) scale(.96);
+            transition: transform .28s cubic-bezier(.34,1.56,.64,1);
+        }
+        .pd-toast-mask.show .pd-toast { transform: translateY(0) scale(1); }
+        .pd-toast-icon {
+            display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px;
+            border-radius: 50%; background: linear-gradient(135deg, var(--pd-gold-soft) 0%, var(--pd-green-soft) 100%);
+            font-size: 1.6rem; margin-bottom: .9rem;
+        }
+        .pd-toast-title { font-size: 1.1rem; font-weight: 700; color: var(--accent-blue); margin-bottom: .6rem; font-family: var(--font-serif); }
+        .pd-toast-body { font-size: .92rem; color: var(--text-secondary); line-height: 1.7; margin-bottom: 1.25rem; }
+        .pd-toast-body strong { color: var(--pd-gold); }
+        .pd-toast-btn {
+            width: 100%; padding: .7rem 1rem; border: none; border-radius: 999px;
+            background: linear-gradient(135deg, #3f7d5c 0%, #3f7d5c 100%); color: #fff; font-size: .95rem;
+            font-weight: 600; cursor: pointer; transition: transform .2s ease, box-shadow .2s ease;
+            box-shadow: 0 6px 18px rgba(184,137,58,.28);
+        }
+        .pd-toast-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(184,137,58,.35); }
+
+        /* ============ 联系我们页面美化 ============ */
+        .contact-page { max-width: 1080px; margin: 0 auto; }
+        .contact-intro {
+            text-align: center; color: var(--text-secondary, #666);
+            margin: -1.4rem 0 2.2rem; font-size: .95rem; letter-spacing: .04em;
+        }
+        .contact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1.2rem; }
+        .contact-card {
+            display: flex; gap: 1rem; align-items: flex-start;
+            background: var(--bg-surface, #fff); border: 1px solid var(--border-light, rgba(0,0,0,.08));
+            border-radius: 20px; padding: 1.4rem 1.5rem; box-shadow: var(--shadow-sm, 0 4px 12px rgba(0,0,0,.05));
+            transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+        }
+        .contact-card:hover {
+            transform: translateY(-4px); box-shadow: var(--shadow-md, 0 8px 24px rgba(0,0,0,.09));
+            border-color: rgba(53,102,74,.28);
+        }
+        .contact-icon {
+            width: 46px; height: 46px; flex: 0 0 46px; display: grid; place-items: center;
+            border-radius: 14px; background: #eaf3ea; color: #35664a; font-size: 1.25rem;
+        }
+        .contact-body h4 { color: #244638; font-size: 1.02rem; font-weight: 700; margin-bottom: .35rem; }
+        .contact-value { margin: 0; font-size: .96rem; color: #355942; font-weight: 600; }
+        .contact-sub { margin: .25rem 0 0; font-size: .8rem; color: var(--text-secondary, #888); }
+
+        .advisor-card {
+            display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; flex-wrap: wrap;
+            margin: 1.7rem 0; padding: 1.6rem 2rem;
+            background: linear-gradient(120deg, rgba(53,102,74,.1) 0%, rgba(212,175,106,.16) 100%);
+            border: 1px solid rgba(53,102,74,.16); border-radius: 22px;
+        }
+        .advisor-left { display: flex; align-items: center; gap: 1.1rem; }
+        .advisor-icon {
+            width: 54px; height: 54px; flex: 0 0 54px; display: grid; place-items: center;
+            border-radius: 16px; background: #fff; color: #35664a; font-size: 1.35rem;
+            box-shadow: 0 6px 16px rgba(53,102,74,.14);
+        }
+        .advisor-info strong { display: block; color: #244638; font-size: 1.12rem; font-weight: 800; }
+        .advisor-info p { margin: .25rem 0 0; color: #55735f; font-size: .92rem; }
+        .advisor-price { font-size: .96rem; }
+        .advisor-price b { color: #b28746; font-size: 1.2rem; }
+        .advisor-hotline {
+            display: flex; align-items: center; gap: .8rem;
+            background: rgba(255,255,255,.74); border: 1px solid rgba(53,102,74,.2);
+            border-radius: 16px; padding: .7rem 1.4rem; color: #35664a;
+        }
+        .advisor-hotline i { font-size: 1.3rem; }
+        .advisor-hotline span { font-size: 1.55rem; font-weight: 800; letter-spacing: .01em; }
+        .advisor-hotline small { opacity: .85; font-size: .8rem; display: block; }
+
+        .aftersale-card.aftersale-combined {
+            display: flex; justify-content: space-between; align-items: stretch; gap: 1.2rem; flex-wrap: wrap;
+            text-align: left; background: var(--bg-surface, #fff);
+            border: 1px solid var(--border-light, rgba(0,0,0,.08)); border-radius: 20px;
+            padding: 1.5rem 1.8rem; box-shadow: var(--shadow-sm, 0 4px 12px rgba(0,0,0,.05));
+            transition: transform .25s ease, box-shadow .25s ease;
+        }
+        .aftersale-card.aftersale-combined:hover { transform: translateY(-4px); box-shadow: var(--shadow-md, 0 8px 24px rgba(0,0,0,.09)); }
+        .aftersale-item {
+            display: flex; align-items: center; gap: .95rem; flex: 1 1 200px;
+            border-right: 1px dashed var(--border-light, rgba(0,0,0,.12));
+            padding-right: 1.2rem;
+        }
+        .aftersale-item:last-child { border-right: none; padding-right: 0; }
+        .aftersale-item .aftersale-icon {
+            width: 44px; height: 44px; flex: 0 0 44px; margin: 0; display: grid; place-items: center;
+            border-radius: 12px; background: #f6efe3; color: #b28746; font-size: 1.1rem;
+        }
+        .aftersale-item strong { display: block; color: #244638; font-size: .98rem; }
+        .aftersale-item span { display: block; margin: .15rem 0 0; font-size: .8rem; color: var(--text-secondary, #888); }
+        @media (max-width: 640px) {
+            .aftersale-item { flex: 1 1 100%; border-right: none; border-bottom: 1px dashed rgba(0,0,0,.12); padding-right: 0; padding-bottom: .9rem; margin-bottom: .9rem; }
+            .aftersale-item:last-child { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
+        }
+
+        /* 响应式 */
+        @media (max-width: 900px) {
+            .pd-page .pd-main { grid-template-columns: 1fr; max-width: 520px; margin: 0 auto; padding: 20px; }
+            .pd-page .pd-gallery { min-height: 300px; }
+            .pd-page .pd-gallery img { max-height: 260px; }
+            .pd-page .pd-info { padding: 4px 0; }
+            .pd-page .pd-info h1 { font-size: 1.5rem; }
+            .pd-page .pd-formula { padding: 1.5rem 1.25rem; }
+            .pd-page .pd-section { padding: 0 20px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- 导航栏 -->
+<div class="navbar">
+    <div class="nav-flex">
+        <div class="logo">🍵 本元智膳 · 食养内核重塑</div>
+        <div class="nav-links" id="navLinks">
+            <a href="#" class="nav-item active" data-page="home">首页</a>
+            <a href="#" class="nav-item" data-page="products">智膳好物</a>
+            <a href="#" class="nav-item" data-page="ai">AI食养顾问</a>
+            <a href="#" class="nav-item" data-page="videos">中医小课堂</a>
+            <a href="#" class="nav-item" data-page="contact">联系我们</a>
+        </div>
+        <div class="user-menu-wrap" id="userMenuWrap">
+            <span class="user-phone-label" id="userPhoneLabel">未登录</span>
+            <button class="user-avatar-btn" id="userAvatarBtn" type="button" aria-label="打开用户菜单" aria-expanded="false"><span>👤</span></button>
+            <div class="user-dropdown" id="userDropdown" role="menu">
+                <button type="button" role="menuitem">个人中心</button>
+                <button type="button" role="menuitem">购买记录</button>
+                <button type="button" role="menuitem">心愿单</button>
+                <button type="button" role="menuitem">健康档案</button>
+                <button type="button" role="menuitem">消息通知</button>
+                <button type="button" role="menuitem" class="theme-menu-item" id="themeToggle">夜间模式🌙</button>
+                <button type="button" role="menuitem" class="logout-item">退出登录</button>
+            </div>
+        </div>
+        <button class="mobile-menu-btn" id="mobileMenuBtn">☰</button>
+    </div>
+</div>
+
+<!-- 窄屏导航抽屉 -->
+<div class="mobile-nav-mask" id="mobileNavMask"></div>
+<aside class="mobile-nav-drawer" id="mobileNavDrawer" aria-label="移动端导航">
+    <div class="mobile-nav-head"><div class="logo">🍵 本元智膳</div><button type="button" id="mobileNavClose" aria-label="关闭菜单">×</button></div>
+    <nav class="mobile-nav-links">
+        <a href="#" class="nav-item active" data-page="home">首页</a>
+        <a href="#" class="nav-item" data-page="products">智膳好物</a>
+        <a href="#" class="nav-item" data-page="ai">AI食养顾问</a>
+        <a href="#" class="nav-item" data-page="videos">中医小课堂</a>
+        <a href="#" class="nav-item" data-page="contact">联系我们</a>
+    </nav>
+    <button class="mobile-theme-toggle" id="mobileThemeToggle" type="button">夜间模式🌙</button>
+</aside>
+
+<!-- 移动端侧边栏抽屉触发器 -->
+<div class="mobile-drawer-toggle" id="mobileDrawerToggle">
+    <i data-lucide="menu"></i>
+</div>
+
+<!-- 主体内容 -->
+<main class="container" id="appRoot">
+    <!-- 首页视图 -->
+    <div id="homeView" class="fade-in">
+        <div class="hero">
+            <h1>解构饮食本源·中医智能重塑食养内核</h1>
+            <p style="margin: 1rem auto; max-width: 600px;">专注都市人群，以传统中医智慧+现代科技，打造便捷高效的个性化食养方案</p>
+            <button class="btn-primary" id="exploreAiBtn">💬 向AI顾问咨询食养</button>
+        </div>
+        <section>
+            <h2 class="section-title">饮食失衡，正在困扰千万人</h2>
+            <div class="products-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px,1fr));">
+                <div class="product-card"><h3>⏳ 时间稀缺</h3><p>上班族日均工作9.2小时，无暇精心搭配三餐</p></div>
+                <div class="product-card"><h3>🥗 健康饮食</h3><p>健康饮食至关重要。当下正是饮食失衡的时代，不当的吃喝习惯，正在让越来越多人陷入亚健康</p></div>
+                <div class="product-card"><h3>📚 食养知识匮乏</h3><p>药食同源理念虽好，但不知如何日常应用</p></div>
+                <div class="product-card"><h3>🎯 缺乏个性化</h3><p>市面食养建议千人一面，无体质定制方案</p></div>
+            </div>
+        </section>
+        <section>
+            <h2 class="section-title">四大核心优势，重新定义食养体验</h2>
+            <div class="products-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px,1fr));">
+                <div class="product-card"><h3>便捷高效</h3><p>15分钟融入日常饮食场景</p></div>
+                <div class="product-card"><h3>📜 中医溯源</h3><p>《黄帝内经》理论+专家配方</p></div>
+                <div class="product-card"><h3>🧠 智能定制</h3><p>AI体质辨识，专属食养方案</p></div>
+                <div class="product-card"><h3>📈 效果显著</h3><p>临床85%用户体质改善有效</p></div>
+            </div>
+        </section>
+    </div>
+
+    <!-- 智膳好物视图 -->
+    <div id="productView" style="display: none;" class="fade-in">
+        <section>
+            <h2 class="section-title">🛒 智膳养生商城</h2>
+
+            <!-- 顶部搜索框 -->
+            <div class="shop-toolbar">
+                <div class="shop-search-bar">
+                    <span class="shop-search-icon">🔍</span>
+                    <input type="search" id="shopSearchInput" class="shop-search-input"
+                           placeholder="搜索：养生糕、汤料包、饮品、养生羹…" aria-label="搜索商品" autocomplete="off">
+                    <button type="button" class="shop-search-clear" id="shopSearchClear" aria-label="清空搜索">×</button>
+                </div>
+            </div>
+
+            <!-- 胶囊标签筛选（食养膳品 / 本草外养） -->
+            <div class="video-filter-bar shop-filter-bar" id="shopFilters" role="tablist" aria-label="商品分类">
+                <button type="button" class="video-filter shop-filter active" data-filter="all">全部</button>
+                <button type="button" class="video-filter shop-filter" data-filter="food">🍲 食养膳品</button>
+                <button type="button" class="video-filter shop-filter" data-filter="external">🌿 本草外养</button>
+            </div>
+
+            <p class="shop-result-count" id="shopResultCount"></p>
+
+            <!-- 商品网格（由前端数据渲染） -->
+            <div class="shop-grid" id="shopGrid"></div>
+
+            <!-- 无结果提示 -->
+            <div class="shop-empty" id="shopEmpty" hidden>
+                <span>🔎</span>
+                <p>未找到相关商品，换个关键词试试～</p>
+            </div>
+        </section>
+    </div>
+
+    <!-- ========== 商品详情视图（复用 product_detail.html 的 pd-page 样式） ========== -->
+    <div id="productDetailView" style="display: none;" class="pd-page fade-in">
+        <div class="pd-wrap">
+            <a href="#" class="pd-back" id="pdBackBtn">
+                <span class="pd-back-icon">←</span>
+                <span>返回智膳好物</span>
+            </a>
+
+            <div class="pd-main">
+                <div class="pd-gallery">
+                    <img id="pdDetailImage" src="" alt="">
+                </div>
+                <div class="pd-info">
+                    <h1 id="pdDetailName"></h1>
+                    <p class="pd-subtitle" id="pdDetailSubtitle"></p>
+                    <p class="pd-desc" id="pdDetailDesc"></p>
+
+                    <div class="pd-variant-block">
+                        <span class="pd-variant-label" id="pdVariantLabel">口味 / 类型</span>
+                        <div class="pd-variant-options" id="pdVariantOptions"></div>
+                    </div>
+                    <p class="pd-selected-spec">已选：<span id="pdSelectedLabel"></span></p>
+                    <div class="pd-price-card">
+                        <div class="pd-price" id="pdDetailPrice"></div>
+                    </div>
+
+                    <div class="pd-actions">
+                        <button class="btn-primary" id="pdBuyBtn" type="button">立即购买</button>
+                        <button class="btn-outline" id="pdWishBtn" type="button">🛒 加入心愿单</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 产品亮点 -->
+        <div class="pd-section">
+            <h2 class="section-title">✨ 产品亮点</h2>
+            <div class="pd-highlights" id="pdDetailHighlights"></div>
+        </div>
+
+        <!-- 药食同源配方 -->
+        <div class="pd-section">
+            <h2 class="section-title">🌿 药食同源配方</h2>
+            <div class="pd-formula">
+                <p class="pd-formula-intro" id="pdFormulaIntro"></p>
+                <div class="pd-formula-img">
+                    <img id="pdFormulaImg" src="" alt="配方说明图">
+                </div>
+                <div class="pd-formula-grid" id="pdFormulaGrid"></div>
+                <p class="pd-formula-note">⚠️ 本产品为养生食品，非药品，不能代替药物治疗疾病。具体用量与配伍请以产品说明书及中医师指导为准。</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI 食养顾问：全新独立聊天工作台 -->
+    <div id="aiView" style="display: none;" class="fade-in ai-view-shell">
+        <div class="ai-workspace">
+            <aside class="ai-history-panel" id="chatSidebar">
+                <div class="ai-brand-row">
+                    <div class="ai-brand-mark"></div>
+                    <div><strong>食养小精灵</strong><span>食养 · 四时 · 日常</span></div>
+                </div>
+                <button class="ai-new-chat" id="newChatBtn" type="button"><i data-lucide="plus"></i> 新建对话</button>
+                <div class="ai-history-title">历史对话</div>
+                <ul class="ai-history-list" id="convList"></ul>
+                <div class="ai-history-note">每个对话独立记忆，可以切换或删除。</div>
+                <div class="ai-disclaimer">⚠️ 本建议仅供参考，不代表医疗诊断</div>
+            </aside>
+            <main class="ai-chat-panel">
+                <header class="ai-chat-header">
+                    <div><div class="ai-chat-title">AI 食养顾问</div><div class="ai-chat-subtitle">陪你把每一餐，吃成照顾自己的方式</div></div>
+                </header>
+                <div class="ai-messages" id="messagesContainer"></div>
+                <div class="profile-overlay" id="profileOverlay" hidden>
+                    <div class="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+                        <button type="button" class="profile-modal-close" id="profileModalClose" aria-label="暂时关闭">×</button>
+                        <div class="profile-modal-icon">🌿</div>
+                        <div class="profile-title" id="profileModalTitle">先完善基本信息</div>
+                        <p>每个新对话都会单独记住你的年龄与性别。</p>
+                        <div class="profile-panel" id="profilePanel">
+                            <div class="profile-form">
+                                <label class="profile-field"><span>年龄</span><input type="number" id="profileAge" min="1" max="120" placeholder="例如 28" inputmode="numeric"></label>
+                                <div class="profile-field"><span>性别</span><div class="gender-toggle" id="genderToggle"><button type="button" class="gender-btn" data-gender="女">女</button><button type="button" class="gender-btn" data-gender="男">男</button></div></div>
+                                <button type="button" class="ai-confirm-btn" id="profileSubmit">确认并开始咨询</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="ai-composer-wrap">
+                    <div class="ai-suggestions"><button type="button" class="suggestion" data-suggestion="最近总是睡不好，晚餐应该怎么吃？">睡眠调养</button><button type="button" class="suggestion" data-suggestion="帮我安排一份清淡的一日食谱">一日食谱</button><button type="button" class="suggestion" data-suggestion="最近容易疲惫，适合吃什么？">疲惫调理</button></div>
+                    <div class="ai-composer"><textarea id="chatInput" rows="1" placeholder="说说你的饮食或健康需求……" aria-label="输入消息"></textarea><button class="send-btn" id="sendBtn" type="button" aria-label="发送">➤</button></div>
+                    <div class="warning-note">⚕️ 药食同源饮食建议，严重不适请线下就医</div>
+                </div>
+            </main>
+            <button class="ai-floating-spirit" id="aiSpirit" type="button" aria-label="与食养小精灵互动"><span class="ai-spirit-glow"></span><img src="/static/img/ai_ip.png" alt="食养小精灵"><span class="ai-spirit-bubble" id="aiSpiritBubble">点我，给你一条今日食养提醒～</span></button>
+        </div>
+    </div>
+
+    <!-- 中医视频视图 -->
+    <div id="videosView" style="display: none;" class="fade-in">
+        <section>
+            <h2 class="section-title">📺 每日中医养生视频</h2>
+            <div class="video-filter-bar" id="videoFilters" role="tablist" aria-label="视频分类">
+                <button type="button" class="video-filter active" data-filter="all">全部</button>
+                <button type="button" class="video-filter" data-filter="herbal">药食同源</button>
+                <button type="button" class="video-filter" data-filter="body">身体问题</button>
+                <button type="button" class="video-filter" data-filter="meridian">经络穴位</button>
+                <button type="button" class="video-filter" data-filter="season">四季养生</button>
+                <button type="button" class="video-filter" data-filter="emotion">情志睡眠</button>
+            </div>
+            <!-- 视频容器（可通过后端接口自动更新视频列表） -->
+            <div id="videoList" class="products-grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
+                <!-- 示例视频（实际由后端接口渲染，这里是占位） -->
+                <div class="video-card" data-category="emotion">
+                     <video src="static/video/古法助眠操.mp4" controls title="古法助眠操"></video>
+                    <h3>古法助眠操 - 安神助眠 释放疲惫</h3><span class="video-category-tag">情志睡眠</span>
+                    <div class="video-meta">
+                        <span>📅 更新时间：2026-05-30</span> | <span>📌 来源：中医养生官方平台</span>
+                    </div>
+                </div>
+                <div class="video-card" data-category="herbal">
+                    <video src="static/video/chinese_medicine.mp4" controls title="中医药材文化科普"></video>
+                    <h3>中医药材文化科普</h3><span class="video-category-tag">药食同源</span>
+                    <div class="video-meta">
+                        <span>📅 更新时间：2026-06-15</span> | <span>📌 来源：中医养生官方平台</span>
+                    </div>
+                </div>
+                <div class="video-card" data-category="herbal">
+                    <video src="static/video/四君子汤——草本之韵，医心之方.mp4" controls title="四君子汤 - 草本之韵，医心之方"></video>
+                    <h3>四君子汤 - 草本之韵，医心之方</h3><span class="video-category-tag">药食同源</span>
+                    <div class="video-meta">
+                        <span>📅 更新时间：2026-06-30</span> | <span>📌 来源：中医养生官方平台</span>
+                    </div>
+                </div>
+                <div class="video-card" data-category="body">
+                    <video src="static/video/祛湿.mp4" controls title="祛湿"></video>
+                    <h3>祛湿</h3><span class="video-category-tag">身体问题</span>
+                    <div class="video-meta">
+                        <span>📅 更新时间：2026-07-13</span> | <span>📌 来源：中医养生官方平台</span>
+                    </div>
+                </div>
+                <div class="video-card" data-category="meridian">
+                    <video src="static/video/video_01.mp4" controls title="头疼如何解决"></video>
+                    <h3>偏头痛</h3><span class="video-category-tag">经络穴位</span>
+                    <div class="video-meta">
+                        <span>📅 更新时间：2026-07-28</span> | <span>📌 来源：中医养生官方平台</span>
+                    </div>
+                </div>
+                <div class="video-card" data-category="body">
+                    <video src="static/video/video_02.mp4" controls title="感冒如何解决"></video>
+                    <h3>感冒如何解决</h3><span class="video-category-tag">身体问题</span>
+                    <div class="video-meta">
+                        <span>📅 更新时间：2026-08-15</span> | <span>📌 来源：中医养生官方平台</span>
+                    </div>
+                </div>
+                <div class="video-card" data-category="body">
+                    <video src="static/video/video_03.mp4" controls title="湿热"></video>
+                    <h3>湿热</h3><span class="video-category-tag">身体问题</span>
+                    <div class="video-meta">
+                        <span>📅 更新时间：2026-08-30</span> | <span>📌 来源：中医养生官方平台</span>
+                    </div>
+                </div>
+                <div class="video-card" data-category="herbal">
+                    <video src="static/video/video_04.mp4" controls title="药食同源"></video>
+                    <h3>药食同源</h3><span class="video-category-tag">药食同源</span>
+                    <div class="video-meta">
+                        <span>📅 更新时间：2026-09-11</span> | <span>📌 来源：中医养生官方平台</span>
+                    </div>
+                </div>
+                <div class="video-card" data-category="season">
+                    <video src="static/video/黄帝内经之四季养生.mp4" controls title="黄帝内经之四季养生"></video>
+                    <h3>黄帝内经之四季养生</h3><span class="video-category-tag">四季养生</span>
+                    <div class="video-meta">
+                        <span>📅 更新时间：2026-09-11</span> | <span>📌 来源：中医养生官方平台</span>
+                    </div>
+                </div>
+                <div class="video-card" data-category="season">
+                    <video src="static/video/《黄帝内经》讲四季.mp4" controls title="《黄帝内经》讲四季"></video>
+                    <h3>黄帝内经之四季养生</h3><span class="video-category-tag">四季养生</span>
+                    <div class="video-meta">
+                        <span>📅 更新时间：2026-09-11</span> | <span>📌 来源：中医养生官方平台</span>
+                    </div>
+                </div>
+                <div class="video-card" data-category="emotion">
+                    <video src="static/video/《黄帝内经》四季睡眠养生法.mp4" controls title="《黄帝内经》四季睡眠养生法"></video>
+                    <h3>黄帝内经之四季养生</h3><span class="video-category-tag">情志睡眠</span>
+                    <div class="video-meta">
+                        <span>📅 更新时间：2026-09-11</span> | <span>📌 来源：中医养生官方平台</span>
+                    </div>
+                </div>
+                <div class="video-card" data-category="meridian">
+                    <video src="static/video/穴位与经脉关系详解.mp4" controls title="《穴位与经脉关系详解"></video>
+                    <h3>黄帝内经之四季养生</h3><span class="video-category-tag">经脉穴位</span>
+                    <div class="video-meta">
+                        <span>📅 更新时间：2026-09-11</span> | <span>📌 来源：中医养生官方平台</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 自动更新说明 -->
+            <div style="text-align: center; margin-top: 2rem; font-size: 0.9rem; color: var(--text-secondary);">
+                ⚡ 每日凌晨自动同步中医权威平台最新视频，聚焦睡眠养生专题
+            </div>
+        </section>
+    </div>
+
+    <!-- 联系我们视图 -->
+    <div id="contactView" style="display: none;" class="fade-in">
+        <section class="contact-page">
+            <h2 class="section-title">📞 联系我们</h2>
+            <p class="contact-intro">本元智膳 · 中医食养，陪伴你的每一天</p>
+
+            <div class="contact-grid">
+                <div class="contact-card">
+                    <div class="contact-icon"><i data-lucide="phone"></i></div>
+                    <div class="contact-body">
+                        <h4>客服电话</h4>
+                        <p class="contact-value">400-888-9999</p>
+                        <p class="contact-sub">工作日 9:00-21:00</p>
+                    </div>
+                </div>
+                <div class="contact-card">
+                    <div class="contact-icon"><i data-lucide="message-circle"></i></div>
+                    <div class="contact-body">
+                        <h4>微信客服</h4>
+                        <p class="contact-value">zhishan_health</p>
+                        <p class="contact-sub">扫码添加，免费体质辨识</p>
+                    </div>
+                </div>
+                <div class="contact-card">
+                    <div class="contact-icon"><i data-lucide="mail"></i></div>
+                    <div class="contact-body">
+                        <h4>邮箱咨询</h4>
+                        <p class="contact-value">service@zhishan.com</p>
+                        <p class="contact-sub">24小时内回复</p>
+                    </div>
+                </div>
+                <div class="contact-card">
+                    <div class="contact-icon"><i data-lucide="map-pin"></i></div>
+                    <div class="contact-body">
+                        <h4>线下体验店</h4>
+                        <p class="contact-value">上海市黄浦区南京东路123号</p>
+                        <p class="contact-sub">可预约线下中医食养咨询</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 专属顾问服务 -->
+            <div class="advisor-card">
+                <div class="advisor-left">
+                    <div class="advisor-icon"><i data-lucide="stethoscope"></i></div>
+                    <div class="advisor-info">
+                        <strong>食养健康顾问</strong>
+                        <p>专业中医师在线指导 · 个性化定制食养方案</p>
+                        <p class="advisor-price">一年服务费 <b>¥109</b></p>
+                    </div>
+                </div>
+                <div class="advisor-hotline">
+                    <i data-lucide="phone-call"></i>
+                    <div>
+                        <span>400-882-6678</span>
+                        <small>(9:00-21:00)</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 售后保障（合并为一个统一服务卡片） -->
+            <div class="aftersale-card aftersale-combined">
+                <div class="aftersale-item">
+                    <div class="aftersale-icon"><i data-lucide="truck"></i></div>
+                    <div><strong>7天无理由退换</strong><span>未拆封商品，安心退换</span></div>
+                </div>
+                <div class="aftersale-item">
+                    <div class="aftersale-icon"><i data-lucide="shield-check"></i></div>
+                    <div><strong>3个月质保</strong><span>专业售后团队全程保障</span></div>
+                </div>
+                <div class="aftersale-item">
+                    <div class="aftersale-icon"><i data-lucide="gift"></i></div>
+                    <div><strong>AI顾问跟进</strong><span>全程跟进你的调理效果</span></div>
+                </div>
+            </div>
+        </section>
+    </div>
+</main>
+
+<script src="static/js/script.js"></script>
+
+<!-- ============ 智膳商城：悬浮 Toast ============ -->
+<div class="pd-toast-mask" id="shopToastMask">
+    <div class="pd-toast">
+        <div class="pd-toast-icon" id="shopToastIcon">🛒</div>
+        <div class="pd-toast-title" id="shopToastTitle">已加入心愿单</div>
+        <div class="pd-toast-body" id="shopToastBody"></div>
+        <button class="pd-toast-btn" id="shopToastClose" type="button">知道了</button>
+    </div>
+</div>
+
+<!-- ============ 智膳商城：产品数据 + 渲染 + 筛选 + 搜索 + 详情（前端写死，内容来自4张产品说明图） ============ -->
+<script>
+(function () {
+    /* ---------------- 产品数据 ---------------- */
+    var SHOP_DATA = [
+        // 养生糕点系列
+        {
+            id: 'pastry-series', category: 'food', tag: '养生糕点',
+            name: '即食代餐点心',
+            cover: '/static/img/即食代餐点心.jpg',
+            subtitle: '办公室 / 早餐代餐零食 · 低糖配方',
+            cardFormula: '茯苓 · 赤小豆 · 芡实 · 山药 · 陈皮',
+            intro: '以健脾化湿为核心思路，选用茯苓、薏米、白扁豆等药食同源食材，低糖配方、三蒸三晒工艺，做成方便携带的办公室与早餐代餐零食，适合湿气重、虚胖浮肿人群。',
+            variants: [
+                { label: '苓薏清润养生糕', image: '/static/img/苓薏清润养生糕.jpg', price: '¥39.90',
+                  desc: '健脾化湿，作为办公室、早餐代餐零食，适合湿气重、虚胖浮肿人群。低糖配方，三蒸三晒工艺，口感软糯清甜。',
+                  herbs: [{name:'茯苓',amount:'主料',effect:'健脾渗湿，利水消肿'},{name:'赤小豆',amount:'主料',effect:'利水化湿，清热祛肿'},{name:'芡实',amount:'主料',effect:'健脾止泻，固肾益精'},{name:'山药',amount:'辅料',effect:'补脾养胃，生津益肺'},{name:'陈皮',amount:'辅料',effect:'理气健脾，燥湿化痰'}] },
+                { label: '轻养祛湿即食谷昔', image: '/static/img/grain_shake.jpg', price: '¥29.90',
+                  desc: '上班族便捷早餐、代餐，改善大便黏腻、身体困重乏力。低温研磨、开盖即食，轻量化新式膳食形态，区别传统杂粮粥。',
+                  herbs: [{name:'薏米',amount:'主料',effect:'健脾祛湿，清热排脓'},{name:'白扁豆',amount:'主料',effect:'健脾化湿，和中消暑'},{name:'茯苓',amount:'主料',effect:'健脾渗湿，宁心安神'},{name:'山药',amount:'辅料',effect:'补脾养胃，生津益肺'}] }
+            ],
+            highlights: [
+                { icon: '🍠', title: '药食同源', desc: '茯苓、薏米、山药等本草，日常食养更安心' },
+                { icon: '🍬', title: '低糖配方', desc: '三蒸三晒工艺，清甜软糯不腻口' },
+                { icon: '⏱️', title: '开袋即食', desc: '办公室 / 早餐场景，随时随地随手补养' },
+                { icon: '🧪', title: '轻量代餐', desc: '区别传统杂粮粥，营养更易吸收' }
+            ]
+        },
+
+        // 药食同源汤料包
+        {
+            id: 'soup-series', category: 'food', tag: '药膳汤料包',
+            name: '药食同源汤料包',
+            cover: '/static/img/药食同源汤料包.jpg',
+            subtitle: '湿寒 · 湿热体质分型 · 炖汤即用',
+            cardFormula: '茯苓 · 当归 · 薏苡仁 · 玉米须 · 冬瓜…',
+            intro: '依据体质分型设计，分「湿寒体质」与「湿热体质」两大系列共六款汤料包，精选药食同源食材，炖汤时加入即成一碗温养靓汤。',
+            variants: [
+                { label: '茯苓淮山猪骨汤料', image: '/static/img/porkbone_soup.jpg', price: '¥45.90', desc: '健脾化湿，温中散寒。适合畏寒怕冷、手脚不温者。',
+                  herbs: [{name:'茯苓',amount:'主料',effect:'健脾渗湿'},{name:'淮山',amount:'主料',effect:'补脾养胃'},{name:'薏苡仁(炒制)',amount:'辅料',effect:'健脾祛湿'},{name:'生姜',amount:'辅料',effect:'温中散寒'},{name:'陈皮',amount:'辅料',effect:'理气健脾'}] },
+                { label: '白萝卜陈皮排骨汤料', image: '/static/img/white_radish_soup.jpg', price: '¥45.90', desc: '理气化痰，温中祛湿。适合寒湿困脾、脘腹胀满者。',
+                  herbs: [{name:'白萝卜',amount:'主料',effect:'下气消食'},{name:'陈皮',amount:'主料',effect:'理气化痰'},{name:'生姜',amount:'辅料',effect:'温中散寒'},{name:'枸杞',amount:'辅料',effect:'滋补肝肾'},{name:'排骨',amount:'辅料',effect:'补中益气'}] },
+                { label: '当归生姜羊肉汤料', image: '/static/img/mutton_soup.png', price: '¥55.90', desc: '温阳散寒，补血祛湿。适合寒湿体质伴气血不足、手脚冰凉者。',
+                  herbs: [{name:'当归',amount:'主料',effect:'补血活血'},{name:'生姜',amount:'主料',effect:'温中散寒'},{name:'黄芪',amount:'辅料',effect:'补气升阳'},{name:'枸杞',amount:'辅料',effect:'滋补肝肾'}] },
+                { label: '薏米赤小豆瘦肉汤料', image: '/static/img/redbean_soup.jpg', price: '¥45.90', desc: '清热利湿，健脾和中。适合面部油腻、口干口苦者。',
+                  herbs: [{name:'薏苡仁',amount:'主料',effect:'健脾祛湿'},{name:'赤小豆',amount:'主料',effect:'利水化湿'},{name:'茯苓',amount:'辅料',effect:'健脾渗湿'},{name:'白扁豆',amount:'辅料',effect:'健脾化湿'},{name:'瘦肉',amount:'辅料',effect:'滋阴补虚'}] },
+                { label: '玉米须胡萝卜瘦肉汤料', image: '/static/img/carrot_pork_soup.jpg', price: '¥45.90', desc: '利水渗湿，清热除烦。适合湿热内蕴、身重困倦者。',
+                  herbs: [{name:'玉米须',amount:'主料',effect:'利水渗湿'},{name:'胡萝卜',amount:'主料',effect:'健脾和中'},{name:'茯苓',amount:'辅料',effect:'健脾渗湿'},{name:'白扁豆',amount:'辅料',effect:'健脾化湿'},{name:'瘦肉',amount:'辅料',effect:'滋阴补虚'}] },
+                { label: '冬瓜薏米排骨汤料', image: '/static/img/wintermelon_soup.jpg', price: '¥45.90', desc: '清利湿热，消肿除烦。适合湿热体质、肢体浮肿者。',
+                  herbs: [{name:'冬瓜',amount:'主料',effect:'清热利水'},{name:'薏苡仁',amount:'主料',effect:'健脾祛湿'},{name:'赤小豆',amount:'辅料',effect:'利水化湿'},{name:'茯苓',amount:'辅料',effect:'健脾渗湿'},{name:'排骨',amount:'辅料',effect:'补中益气'}] }
+            ],
+            highlights: [
+                { icon: '🧂', title: '体质分型', desc: '湿寒 / 湿热双系列，对症更对体质' },
+                { icon: '🌿', title: '药食同源', desc: '茯苓、当归、薏苡仁等本草入汤' },
+                { icon: '🍲', title: '炖汤即用', desc: '料包直接入锅，省时省力' },
+                { icon: '🧑‍⚕️', title: '六款可选', desc: '六种汤方，满足不同体质调理需求' }
+            ]
+        },
+
+        // 特色药食同源饮品
+        {
+            id: 'drink-series', category: 'food', tag: '草本饮品',
+            name: '特色药食同源饮品',
+            cover: '/static/img/herbal_drink.jpg',
+            subtitle: '即饮型 · 传统养生 × 现代茶饮',
+            cardFormula: '雪梨 · 佛手 · 麦冬 · 生姜 · 香橙 · 陈皮',
+            intro: '传统养生与现代茶饮的创新结合，将药食同源食材融入时尚茶饮，打造兼具口感与调理功能的健康新选择，契合年轻人「朋克养生」需求。',
+            variants: [
+                { label: '梨黄瓜佛手清饮', image: '/static/img/pear_drink.jpg', price: '¥19.90', desc: '清甜爽口，轻盈顺滑。清润养肺，疏肝解郁。适合咽喉不适、易烦躁者。',
+                  herbs: [{name:'雪梨',amount:'主料',effect:'润肺清燥'},{name:'黄瓜',amount:'辅料',effect:'清热利水'},{name:'佛手',amount:'辅料',effect:'疏肝理气'}] },
+                { label: '雪茉红露', image: '/static/img/red_drink.jpg', price: '¥19.90', desc: '温润清润，养生花果饮品。理气健脾，消食化积，适合干燥季节。',
+                  herbs: [{name:'佛手',amount:'主料',effect:'疏肝理气'},{name:'麦冬',amount:'主料',effect:'养阴润燥'}] },
+                { label: '姜橙陈皮饮', image: '/static/img/orange_drink.jpg', price: '¥19.90', desc: '辛香温暖，醇厚回甘。温中散寒，理气健脾。适合畏寒怕冷、胃脘胀满者。',
+                  herbs: [{name:'生姜',amount:'主料',effect:'温中散寒'},{name:'香橙',amount:'主料',effect:'理气和胃'},{name:'陈皮',amount:'辅料',effect:'理气健脾'}] }
+            ],
+            highlights: [
+                { icon: '🥤', title: '即饮便携', desc: '开盖即饮，随时随地轻养生' },
+                { icon: '🍐', title: '天然果味', desc: '雪梨、香橙等水果入饮，清爽好喝' },
+                { icon: '🌿', title: '本草入饮', desc: '佛手、麦冬、陈皮等经典本草' },
+                { icon: '✨', title: '朋克养生', desc: '口感与调理兼具，年轻化健康选择' }
+            ]
+        },
+
+        // 特色养生羹
+        {
+            id: 'congee-series', category: 'food', tag: '养生羹',
+            name: '日常健脾养生羹',
+            cover: '/static/img/特色养生羹.jpg',
+            subtitle: '通用型 · 健脾固肾 · 祛湿止泻',
+            cardFormula: '银耳 · 山药 · 芡实 · 板栗 · 红薯 · 红枣',
+            intro: '日常健脾养生羹方（通用），以健脾益气、祛湿固肾为核心，搭配银耳、山药、芡实、板栗等食材，炖煮成羹，暖胃养人。',
+            variants: [
+                { label: '银耳山药薏米羹', image: '/static/img/银耳山药薏米羹.jpg', price: '¥39.90', desc: '健脾益气，润肺养胃。适合脾虚湿盛、食欲不振者。',
+                  herbs: [{name:'银耳',amount:'主料',effect:'滋阴润肺'},{name:'山药',amount:'主料',effect:'补脾养胃'},{name:'花生',amount:'辅料',effect:'健脾和胃'},{name:'薏苡仁',amount:'辅料',effect:'健脾祛湿'},{name:'莲子',amount:'辅料',effect:'养心安神'},{name:'冰糖',amount:'调味',effect:'润肺和中'}] },
+                { label: '芸豆板栗芡实羹', image: '/static/img/芸豆板栗芡实羹.jpg', price: '¥39.90', desc: '健脾固肾，祛湿止泻。适合脾肾两虚者。',
+                  herbs: [{name:'芸豆',amount:'主料',effect:'健脾益胃'},{name:'板栗',amount:'主料',effect:'补肾强筋'},{name:'芡实',amount:'主料',effect:'健脾止泻'},{name:'血糯米',amount:'辅料',effect:'补血养气'},{name:'冰糖',amount:'调味',effect:'润肺和中'}] },
+                { label: '红薯红枣薏米羹', image: '/static/img/红薯红枣薏米羹.jpg', price: '¥39.90', desc: '补中益气，健脾祛湿。适合气血不足伴湿气重者。',
+                  herbs: [{name:'红薯',amount:'主料',effect:'补中和血'},{name:'红枣',amount:'主料',effect:'补中益气'},{name:'莲子',amount:'辅料',effect:'养心安神'},{name:'薏苡仁',amount:'辅料',effect:'健脾祛湿'}] }
+            ],
+            highlights: [
+                { icon: '🥣', title: '暖胃养人', desc: '炖煮成羹，温和易消化' },
+                { icon: '🌾', title: '药食同源', desc: '银耳、芡实、板栗等经典食材' },
+                { icon: '🍠', title: '健脾祛湿', desc: '日常调养脾胃，改善食欲' },
+                { icon: '🧑‍🍳', title: '通用养生', desc: '适合多数人群的日常羹方' }
+            ]
+        },
+
+        // 中医浴球
+        {
+            id: 'bath-bomb', category: 'external', tag: '本草外养',
+            name: '中医浴球',
+            cover: '/static/img/bath_bomb.jpg',
+            subtitle: '高效养生 · 科学配方 · 地道原料',
+            cardFormula: '艾叶 · 桂枝 · 红花 · 川芎 · 当归',
+            specWord: '规格',
+            formulaImg: null,
+            intro: '便携式家庭足浴，随时随地享受专业级养生体验。基于中医经络理论，精准刺激足部反射区，实现疏通经络、调节气血、安神助眠的多重功效。',
+            variants: [
+                { label: '安神助眠款', image: '/static/img/bath_bomb.jpg', price: '¥49.90',
+                  desc: '睡前泡脚，阳入于阴，安神助眠。艾叶、桂枝温通经脉，帮助放松入睡。',
+                  herbs: [{name:'艾叶',amount:'主料',effect:'温经散寒'},{name:'桂枝',amount:'主料',effect:'温通经脉'},{name:'红花',amount:'辅料',effect:'活血通络'},{name:'川芎',amount:'辅料',effect:'行气活血'}] }
+            ],
+            highlights: [
+                { icon: '🌿', title: '地道药材', desc: '艾叶、桂枝、红花、川芎等经典安神配方' },
+                { icon: '⏱️', title: '15分钟见效', desc: '睡前泡脚，阳入于阴，助眠安神' },
+                { icon: '📦', title: '便携装', desc: '独立包装，出差旅行随身携带' },
+                { icon: '🧪', title: '科学配方', desc: '中医专家监制，温和不刺激' }
+            ]
+        },
+
+        // 智能温控中药枕
+        {
+            id: 'pillow', category: 'external', tag: '本草外养',
+            name: '智能温控中药枕',
+            cover: '/static/img/pillows.jpg',
+            subtitle: '草本香薰 · 智能温控 · 工艺美学',
+            cardFormula: '玫瑰花 · 沉香 · 远志',
+            specWord: '规格',
+            formulaImg: null,
+            intro: '旗舰级睡眠产品，温养结合。动态温控技术配合草本缓释层，精准呵护颈椎，在恒温舒适中深度入睡。',
+            variants: [
+                { label: '玫瑰花薰衣草款', image: '/static/img/rose_pillow.jpg', price: '¥109.00',
+                  desc: '玫瑰疏肝解郁，薰衣草镇静助眠，适合情绪紧张、入睡困难者。',
+                  herbs: [{name:'玫瑰花',amount:'主料',effect:'疏肝解郁'},{name:'薰衣草',amount:'主料',effect:'镇静助眠'}] },
+                { label: '沉香远志款', image: '/static/img/chenxiang_yuanzhi_pillow.jpg', price: '¥129.00',
+                  desc: '沉香纳气归元，远志交通心肾，深度放松，适合睡眠浅、易惊醒者。',
+                  herbs: [{name:'沉香',amount:'主料',effect:'纳气归元'},{name:'远志',amount:'主料',effect:'交通心肾，安神定志'}] }
+            ],
+            highlights: [
+                { icon: '🌡️', title: '智能温控', desc: '动态温控调节，冬暖夏凉，呵护颈椎' },
+                { icon: '🪷', title: '草本香薰', desc: '天然助眠香气，缓慢释放' },
+                { icon: '🪡', title: '刺绣工艺', desc: '传统手工刺绣枕套，美学与功能兼备' },
+                { icon: '♻️', title: '可更换香囊', desc: '枕套可拆洗，香囊定期更换保持功效' }
+            ]
+        }
+    ];
+
+    /* ---------------- DOM ---------------- */
+    var shopGrid = document.getElementById('shopGrid');
+    var shopEmpty = document.getElementById('shopEmpty');
+    var shopResultCount = document.getElementById('shopResultCount');
+    var searchInput = document.getElementById('shopSearchInput');
+    var searchClear = document.getElementById('shopSearchClear');
+    var productDetailView = document.getElementById('productDetailView');
+    var activeFilter = 'all';
+    var searchKeyword = '';
+    var currentProduct = null;
+    var currentVariant = null;
+
+    /* ---------------- 工具 ---------------- */
+    function priceRange(p) {
+        var nums = p.variants.map(function (v) { return parseFloat(v.price.replace(/[^\d.]/g, '')); });
+        var min = Math.min.apply(null, nums), max = Math.max.apply(null, nums);
+        return min === max ? '¥' + min.toFixed(2) : '¥' + min.toFixed(2) + ' - ¥' + max.toFixed(2);
+    }
+
+    /* ---------------- 商品网格 ---------------- */
+    function buildCard(p) {
+        var card = document.createElement('div');
+        card.className = 'shop-card';
+        card.innerHTML =
+            '<span class="shop-card-tag">' + p.tag + '</span>' +
+            '<img src="' + p.cover + '" alt="' + p.name + '" loading="lazy">' +
+            '<h3>' + p.name + '</h3>' +
+            '<p class="shop-card-formula">' + p.cardFormula + '</p>' +
+            '<div class="shop-card-variants">' + p.variants.length + ' 种' + (p.specWord || '口味') + '可选</div>' +
+            '<div class="price">' + priceRange(p) + '</div>';
+        card.addEventListener('click', function () { openDetail(p); });
+        return card;
+    }
+
+    function visibleProducts() {
+        var kw = searchKeyword.trim().toLowerCase();
+        return SHOP_DATA.filter(function (p) {
+            if (activeFilter !== 'all' && p.category !== activeFilter) return false;
+            if (!kw) return true;
+            var hay = (p.name + ' ' + p.tag + ' ' + p.cardFormula + ' ' +
+                p.variants.map(function (v) { return v.label + ' ' + v.desc; }).join(' ')).toLowerCase();
+            return hay.indexOf(kw) !== -1;
+        });
+    }
+
+    function renderShop() {
+        var items = visibleProducts();
+        shopGrid.innerHTML = '';
+        items.forEach(function (p) { shopGrid.appendChild(buildCard(p)); });
+        shopEmpty.hidden = items.length > 0;
+        shopResultCount.textContent = items.length ? '共 ' + items.length + ' 款系列商品' : '';
+    }
+
+    /* ---------------- 详情 ---------------- */
+    function renderDetail() {
+        var p = currentProduct, v = currentVariant;
+        document.getElementById('pdDetailImage').src = v.image;
+        document.getElementById('pdDetailImage').alt = v.label;
+        document.getElementById('pdDetailName').textContent = p.name;
+        document.getElementById('pdDetailSubtitle').textContent = v.label + ' · ' + p.subtitle;
+        document.getElementById('pdDetailDesc').textContent = v.desc;
+        document.getElementById('pdSelectedLabel').textContent = v.label;
+        document.getElementById('pdDetailPrice').textContent = v.price;
+
+        var opts = document.getElementById('pdVariantOptions');
+        opts.innerHTML = '';
+        p.variants.forEach(function (vv) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'pd-variant-btn' + (vv === v ? ' active' : '');
+            b.textContent = vv.label;
+            b.addEventListener('click', function () { currentVariant = vv; renderDetail(); });
+            opts.appendChild(b);
+        });
+
+        var hl = document.getElementById('pdDetailHighlights');
+        hl.innerHTML = '';
+        p.highlights.forEach(function (h) {
+            var d = document.createElement('div');
+            d.className = 'pd-highlight-item';
+            d.innerHTML = '<div class="pd-icon">' + h.icon + '</div><h3>' + h.title + '</h3><p>' + h.desc + '</p>';
+            hl.appendChild(d);
+        });
+
+        document.getElementById('pdFormulaIntro').textContent = p.intro;
+        var formulaImg = document.getElementById('pdFormulaImg');
+        if (p.formulaImg) { formulaImg.src = p.formulaImg; formulaImg.style.display = ''; }
+        else { formulaImg.removeAttribute('src'); formulaImg.style.display = 'none'; }
+        var grid = document.getElementById('pdFormulaGrid');
+        grid.innerHTML = '';
+        v.herbs.forEach(function (herb) {
+            var d = document.createElement('div');
+            d.className = 'pd-formula-item';
+            d.innerHTML = '<div class="pd-formula-item-header"><span class="pd-herb-name">' + herb.name +
+                '</span><span class="pd-herb-amount">' + herb.amount + '</span></div>' +
+                '<p class="pd-herb-effect">' + herb.effect + '</p>';
+            grid.appendChild(d);
+        });
+    }
+
+    function openDetail(p) {
+        currentProduct = p;
+        currentVariant = p.variants[0];
+        renderDetail();
+        document.getElementById('productView').style.display = 'none';
+        productDetailView.style.display = 'block';
+        window.scrollTo(0, 0);
+    }
+
+    function closeDetail() {
+        productDetailView.style.display = 'none';
+        document.getElementById('productView').style.display = 'block';
+        document.querySelectorAll('.nav-item').forEach(function (i) {
+            i.classList.toggle('active', i.getAttribute('data-page') === 'products');
+        });
+        window.scrollTo(0, 0);
+    }
+
+    document.getElementById('pdBackBtn').addEventListener('click', function (e) { e.preventDefault(); closeDetail(); });
+
+    /* ---------------- Toast ---------------- */
+    var shopToastMask = document.getElementById('shopToastMask');
+    function shopToast(icon, title, body) {
+        document.getElementById('shopToastIcon').textContent = icon;
+        document.getElementById('shopToastTitle').textContent = title;
+        document.getElementById('shopToastBody').innerHTML = body;
+        shopToastMask.classList.add('show');
+    }
+    document.getElementById('shopToastClose').addEventListener('click', function () { shopToastMask.classList.remove('show'); });
+    shopToastMask.addEventListener('click', function (e) { if (e.target === shopToastMask) shopToastMask.classList.remove('show'); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') shopToastMask.classList.remove('show'); });
+
+    document.getElementById('pdBuyBtn').addEventListener('click', function () {
+        shopToast('🌿', '已记录购买意向',
+            '您选择了 <strong>' + currentVariant.label + '</strong><br>价格：<strong>' + currentVariant.price + '</strong>' +
+            '<br><br>📞 咨询专线 400-882-6678<br>中医顾问将为您定制搭配');
+    });
+    document.getElementById('pdWishBtn').addEventListener('click', function () {
+        shopToast('🛒', '已加入心愿单',
+            '已记录：<strong>' + currentVariant.label + '</strong>（<strong>' + currentVariant.price + '</strong>）<br>稍后客服将致电与您确认');
+    });
+
+    /* ---------------- 筛选 + 搜索 ---------------- */
+    document.querySelectorAll('#shopFilters .shop-filter').forEach(function (f) {
+        f.addEventListener('click', function () {
+            document.querySelectorAll('#shopFilters .shop-filter').forEach(function (i) {
+                i.classList.toggle('active', i === f);
+            });
+            activeFilter = f.getAttribute('data-filter');
+            renderShop();
+        });
+    });
+
+    searchInput.addEventListener('input', function () {
+        searchKeyword = searchInput.value;
+        searchClear.classList.toggle('show', searchKeyword.length > 0);
+        renderShop();
+    });
+    searchClear.addEventListener('click', function () {
+        searchInput.value = '';
+        searchKeyword = '';
+        searchClear.classList.remove('show');
+        renderShop();
+        searchInput.focus();
+    });
+
+    /* ---------------- 初始渲染 ---------------- */
+    renderShop();
+})();
+</script>
+<!-- 后端 Flask 集成：由于前端后端分离实际已经做好 /api/chat 接口，使用本地服务 -->
+<!-- 本文件作为完整前端 + 后端app.py 整合后运行即可 -->
+</body>
+</html>
+
+
+
+
