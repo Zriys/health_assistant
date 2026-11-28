@@ -19,11 +19,18 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      # 关键：我们直接把整个目录打包上传，包含templates、static
+      # 关键：复制网页资源到单独site目录，只拷贝 static + templates + .nojekyll
+      - name: Prepare site folder
+        run: |
+          mkdir site
+          cp -r static site/
+          cp -r templates site/
+          cp .nojekyll site/
+
       - name: Upload static artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: './'
+          path: './site'
 
       - name: Deploy to GitHub Pages
         id: deploy
